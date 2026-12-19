@@ -1,6 +1,22 @@
 local _, PT = ...
 local Vendor = {}
 PT:RegisterModule("Vendor", Vendor)
+-- Prices and balances stay in copper until the final display step.
+function PT:FormatMoney(amount)
+    local format = C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString or GetCoinTextureString
+    if format then
+        local text = format(amount)
+        if text and text ~= "" then return text end
+    end
+    local gold, silver, copper = math.floor(amount/10000), math.floor(amount/100)%100, amount%100
+    local parts = {}
+    local de = self.locale == "deDE"
+    if gold > 0 then parts[#parts+1] = gold .. (de and " Gold" or " gold") end
+    if silver > 0 then parts[#parts+1] = silver .. (de and " Silber" or " silver") end
+    if copper > 0 or #parts == 0 then parts[#parts+1] = self:T("COPPER", tostring(copper)) end
+    return table.concat(parts, " ")
+end
+
 function Vendor:Initialize(owner)
     self.owner = owner
     self.generation = 0
@@ -25,7 +41,7 @@ function Vendor:Repair()
     -- Ausschließlich eigenes Geld, kein ungefragter Zugriff auf die Gildenbank.
     RepairAllItems(false)
     if db.messages then
-        local money = GetCoinTextureString and GetCoinTextureString(cost) or self.owner:T("COPPER", tostring(cost))
+        local money = self.owner:FormatMoney(cost)
         self.owner:Print(self.owner:T("REPAIR_REQUESTED", money))
     end
 end

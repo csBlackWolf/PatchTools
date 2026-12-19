@@ -16,7 +16,7 @@ function module:Decorate(tooltip)
         lines.itemID = true
     end
     if PT.db.tooltipPrices and price ~= nil and not lines.price then
-        local money = GetCoinTextureString and GetCoinTextureString(price) or PT:T("COPPER", tostring(price))
+        local money = PT:FormatMoney(price)
         tooltip:AddDoubleLine(PT:T("TIP_PRICE"), price > 0 and money or PT:T("TIP_NO_VALUE"), .5,.84,1, 1,1,1)
         lines.price = true
     end
