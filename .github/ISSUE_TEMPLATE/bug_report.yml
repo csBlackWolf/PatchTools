@@ -15,13 +15,13 @@ body:
     attributes:
       label: Report ID / Report-ID (optional)
       description: "If you sent a private report, paste only its ID here. / Hast du einen privaten Bericht gesendet? Trage hier nur die ID ein."
-      placeholder: "PTM-000123"
+      placeholder: "PT-000123"
   - type: markdown
     attributes:
       value: |
-        **PatchToolsMaps** · Optional. Use `/ptmaps report` in WoW and submit the report to the [private portal](https://reports.taskwolf.de/). Copy the ID shown after sending. This ticket is public. Keep diagnostic data private.
+        **PatchTools** · Optional. Use `/patchtools report` in WoW and submit the report to the [private portal](https://reports.taskwolf.de/). Copy the ID shown after sending. This ticket is public. Keep diagnostic data private.
 
-        **PatchToolsMaps** · Freiwillig. Öffne in WoW mit `/ptmaps report` die Diagnose und sende den Bericht über das [private Meldeportal](https://reports.taskwolf.de/). Kopiere danach die angezeigte ID. Dieses Ticket ist öffentlich. Bitte poste hier keine Diagnosedaten.
+        **PatchTools** · Freiwillig. Öffne in WoW mit `/patchtools report` die Diagnose und sende den Bericht über das [private Meldeportal](https://reports.taskwolf.de/). Kopiere danach die angezeigte ID. Dieses Ticket ist öffentlich. Bitte poste hier keine Diagnosedaten.
   - type: dropdown
     id: addon
     attributes:
