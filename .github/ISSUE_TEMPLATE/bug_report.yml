@@ -3,33 +3,42 @@ description: "Something isn't working? Tell us briefly. / Etwas funktioniert nic
 title: "[Bug]: "
 labels: ["status: new", "bug"]
 body:
-  - type: dropdown
-    id: addon
-    attributes:
-      label: Addon / Modul
-      options:
-        - PatchTools
-        - PatchToolsMaps
-        - PatchToolsBags
-    validations:
-      required: true
-  - type: dropdown
-    id: game
-    attributes:
-      label: WoW-Version
-      options:
-        - Forever
-        - Classic Era
-        - Other / Andere
-    validations:
-      required: true
   - type: textarea
     id: problem
     attributes:
       label: What went wrong? / Was klappt nicht?
-      description: "What happened, and what should happen instead? A short description is enough. / Was passiert, und was sollte stattdessen passieren? Eine kurze Beschreibung genügt."
+      description: "What happened and what did you expect? / Was ist passiert und was hast du erwartet?"
     validations:
       required: true
+  - type: input
+    id: report_id
+    attributes:
+      label: Report ID / Report-ID (optional)
+      description: "If you sent a private report, paste only its ID here. / Hast du einen privaten Bericht gesendet? Trage hier nur die ID ein."
+      placeholder: "PTM-000123"
+  - type: markdown
+    attributes:
+      value: |
+        **PatchToolsMaps** · Optional. Use `/ptmaps report` in WoW and submit the report to the [private portal](https://reports.taskwolf.de/). Copy the ID shown after sending. This ticket is public. Keep diagnostic data private.
+
+        **PatchToolsMaps** · Freiwillig. Öffne in WoW mit `/ptmaps report` die Diagnose und sende den Bericht über das [private Meldeportal](https://reports.taskwolf.de/). Kopiere danach die angezeigte ID. Dieses Ticket ist öffentlich. Bitte poste hier keine Diagnosedaten.
+  - type: dropdown
+    id: addon
+    attributes:
+      label: Addon / Modul
+      description: "Optional. Especially helpful without a report ID. / Freiwillig. Besonders hilfreich ohne Report-ID."
+      options:
+        - PatchTools
+        - PatchToolsMaps
+        - PatchToolsBags
+  - type: dropdown
+    id: game
+    attributes:
+      label: WoW-Version (optional)
+      options:
+        - Forever
+        - Classic Era
+        - Other / Andere
   - type: input
     id: version
     attributes:
@@ -38,4 +47,4 @@ body:
     id: details
     attributes:
       label: More information or pictures / Weitere Infos oder Bilder (optional)
-      description: "If helpful, add a screenshot, steps to trigger the problem, or a Lua error if one appears. / Wenn hilfreich: Screenshot, Schritte zum Auslösen oder eine Lua-Fehlermeldung, falls eine erscheint."
+      description: "Steps to reproduce or a screenshot without private information can help. / Hilfreich sind Schritte zum Nachstellen oder ein Screenshot ohne private Angaben."
