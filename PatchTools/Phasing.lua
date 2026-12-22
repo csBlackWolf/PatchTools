@@ -7,7 +7,7 @@ PT:RegisterModule("Phasing", module)
 local function Remaining()
     if type(GetEvictionTimeRemaining) ~= "function" then return nil end
     local ok, seconds = pcall(GetEvictionTimeRemaining)
-    if ok and type(seconds) == "number" and seconds == seconds and math.abs(seconds) < math.huge then
+    if ok and not (issecretvalue and issecretvalue(seconds)) and type(seconds) == "number" and seconds == seconds and math.abs(seconds) < math.huge then
         return seconds
     end
 end
@@ -22,6 +22,7 @@ function module:Duration()
     return math.max(1, math.min(60, math.floor(value)))
 end
 function module:Alert(seconds, soon, test)
+    if PT.ReportActivity then PT:ReportActivity("PhaseAlert") end
     local message
     if seconds and seconds > 0 then
         message = PT:T(soon and "PHASE_ALERT_SOON" or "PHASE_ALERT_INITIAL", PT:FormatTime(seconds))
@@ -38,13 +39,49 @@ function module:Alert(seconds, soon, test)
         PlaySound(SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959, "Master")
     end
 end
+local function CanOffer()
+    return PT.db.phaseOffer and IsResting and IsResting() and not InCombatLockdown()
+        and not UnitAffectingCombat("player") and not UnitIsDeadOrGhost("player")
+end
+local function Confirm()
+    return C_PlayerInteractionManager and C_PlayerInteractionManager.ShardTransferConfirm
+end
+function module:Offer(seconds)
+    if not self.linkHandler or self.offerLink or not seconds or seconds<=0 or not CanOffer() then return end
+    if not Confirm() and not StaticPopup_Show then return end
+    self.offerNumber=(self.offerNumber or 0)+1
+    self.offerLink="addon:PatchTools:refresh:"..GetServerTime()..":"..self.offerNumber
+    PT:Print(PT:T("PHASE_LINK").." |H"..self.offerLink.."|h|cff44ff99["..PT:T("PHASE_NOW").."]|r|h")
+end
+function module:ClickOffer(link,button)
+    if not self.active or not self.offerLink or not PT.db.phaseOffer
+        or (issecretvalue and (issecretvalue(link) or issecretvalue(button)))
+        or link~=self.offerLink or button~="LeftButton" then return end
+    local seconds=Remaining()
+    if not seconds or seconds<=0 then return end
+    if not CanOffer() then PT:Print(PT:T("PHASE_WAIT")); return end
+    -- Some clients return nil even if the request has no effect.
+    -- A second deliberate click may reopen Blizzard's dialog while still pending.
+    if self.confirmed then
+        if GetTime()-self.confirmed>=2 and StaticPopup_Show then StaticPopup_Show("SHARD_TRANSFER_IMMINENT_EVENT") end
+        return
+    end
+    local confirm=Confirm()
+    if type(confirm)=="function" then
+        local ok,result=pcall(confirm)
+        if ok and result~=false then self.confirmed=GetTime(); return end
+    end
+    if StaticPopup_Show then StaticPopup_Show("SHARD_TRANSFER_IMMINENT_EVENT") end
+end
 function module:Reset()
+    self.offerLink,self.confirmed=nil,nil
     self.active, self.initialSent, self.soonSent = false, false, false
     self.display:Hide()
     self.hideAt = nil
 end
 function module:Evaluate(seconds)
     if not self.active then return end
+    self:Offer(seconds)
     local urgent = seconds ~= nil and seconds <= self:Lead()
     -- A late announcement produces one urgent alert, not two overlapping sounds.
     if urgent and PT.db.phaseSoon and not self.soonSent then
@@ -84,12 +121,32 @@ function module:Initialize()
         local ok = pcall(self.frame.RegisterEvent, self.frame, event)
         if not ok then self.supported = false end
     end
+    if EventRegistry and EventRegistry.RegisterCallback then
+        self.linkHandler=true
+        EventRegistry:RegisterCallback("SetItemRef",function(_,link,_,button)
+            self:ClickOffer(link,button)
+        end,self)
+    end
     self.frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+    self.frame:RegisterEvent("PLAYER_UPDATE_RESTING")
+    self.frame:RegisterEvent("PLAYER_REGEN_ENABLED")
     self.frame:SetScript("OnEvent", function(_, event)
         if event == "SHARD_TRANSFER_IMMINENT" then
             if not self.active then self.initialSent, self.soonSent = false, false end
             self.active = true
             self:Evaluate(Remaining())
+        elseif event == "PLAYER_UPDATE_RESTING" or event == "PLAYER_REGEN_ENABLED" then
+            -- Recover a countdown even when its initial notification was missed.
+            if not IsResting or not IsResting() then
+                if event == "PLAYER_UPDATE_RESTING" and not self.confirmed then self.offerLink=nil end
+                return
+            end
+            if not CanOffer() then return end
+            local seconds=Remaining()
+            if seconds and seconds>0 then
+                self.active=true
+                self:Offer(seconds)
+            end
         elseif event == "PLAYER_ENTERING_WORLD" then
             self:Reset()
             local seconds = Remaining()

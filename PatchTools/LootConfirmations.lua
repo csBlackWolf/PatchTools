@@ -32,6 +32,7 @@ function Confirmations:Allowed(event, id, rollType)
 end
 
 function Confirmations:Accept(event, id, rollType)
+    if PT.ReportActivity then PT:ReportActivity("RollPrompt") end
     if not self:Allowed(event, id, rollType) or type(StaticPopup_FindVisible) ~= "function" then return end
     local which = prompts[event]
     local dialog = StaticPopup_FindVisible(which)

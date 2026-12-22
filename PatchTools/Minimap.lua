@@ -3,6 +3,7 @@ local Icon = {}
 PT:RegisterModule("Minimap", Icon)
 
 function Icon:Update()
+    if PT.ReportActivity then PT:ReportActivity("MinimapUpdate") end
     if not self.button then return end
     -- Buttonsammel-Addons dürfen den Button umhängen und selbst positionieren.
     if self.button:GetParent() == Minimap then

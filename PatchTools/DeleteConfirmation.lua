@@ -28,6 +28,7 @@ function module:Initialize()
         editBox:Hide()
         dialog:SetText(string.format(_G[textKey], itemName))
         accept:Enable()
+        if PT.ReportActivity then PT:ReportActivity("DeletePrompt") end
         if dialog.Resize then dialog:Resize() end
     end)
 end

@@ -40,12 +40,14 @@ function Vendor:Repair()
     end
     -- Ausschließlich eigenes Geld, kein ungefragter Zugriff auf die Gildenbank.
     RepairAllItems(false)
+    if PT.ReportActivity then PT:ReportActivity("Repair") end
     if db.messages then
         local money = self.owner:FormatMoney(cost)
         self.owner:Print(self.owner:T("REPAIR_REQUESTED", money))
     end
 end
 function Vendor:Start(generation)
+    if PT.ReportActivity then PT:ReportActivity("VendorOpen") end
     local attempts, sold, passes = {}, 0, 0
     local containers = C_Container
     -- Forever uses the extra reagent slot for profession bags as well.

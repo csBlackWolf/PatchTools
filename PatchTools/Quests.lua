@@ -50,13 +50,26 @@ function Quests:ChooseReward(count)
     local scale = self:ResolveScale()
     if not scale then return end
     local candidate, best, tied = nil, 0, false
+    local vendor, highest, priceTie, pricesReady = nil, 0, false, PT.db.pawnVendorFallback and GetQuestItemInfo
     for index = 1, count do
         local link = GetQuestItemLink("choice", index)
         if not link then return end -- Wait for all rewards, including competing choices.
         local info = C_Item and C_Item.GetItemInfo or GetItemInfo
         if not info then return end
-        local name, _, _, _, level = info(link)
+        local name, _, _, _, level, _, _, _, _, _, price = info(link)
         if not name or not level or level > UnitLevel("player") then return end
+        if pricesReady then
+            local _, _, quantity = GetQuestItemInfo("choice", index)
+            if type(price) ~= "number" or not (price >= 0 and price < math.huge)
+                or type(quantity) ~= "number" or not (quantity >= 1 and quantity < math.huge) then
+                pricesReady = false
+            else
+                local total = price * quantity
+                if total > highest then
+                    vendor, highest, priceTie = index, total, false
+                elseif total == highest then priceTie = true end
+            end
+        end
         if PawnCanItemHaveStats(link) then
             local ok, item = pcall(PawnGetItemData, link)
             if not ok or not item or not item.Link or not item.Stats then return end
@@ -78,7 +91,9 @@ function Quests:ChooseReward(count)
             end
         end
     end
-    if not tied then return candidate end
+    if tied then return end
+    if candidate then return candidate end
+    if pricesReady and not priceTie then return vendor end
 end
 
 function Quests:RunOnce(stage, id, fn, ...)
@@ -88,7 +103,90 @@ function Quests:RunOnce(stage, id, fn, ...)
     fn(...)
 end
 
+local function secret(v)
+    return issecretvalue and issecretvalue(v)
+end
+
+local function empty(count, list)
+    if count then
+        local n=count()
+        return not secret(n) and n==0
+    end
+    local rows=list and list()
+    return not secret(rows) and type(rows)=="table" and next(rows)==nil
+end
+
+-- GossipOptionUIInfo.icon is a file ID, not Enum.GossipNpcOption.
+local services={[132050]=true, [132060]=true, [528409]=true} -- banker, vendor, auctioneer
+local function singleOption()
+    local api=C_GossipInfo
+    if not api or not api.GetOptions or not empty(api.GetNumActiveQuests,api.GetActiveQuests)
+        or not empty(api.GetNumAvailableQuests,api.GetAvailableQuests) then return end
+    local options=api.GetOptions()
+    if secret(options) or type(options)~="table" or #options~=1 then return end
+    local opt=options[1]
+    if secret(opt) or type(opt)~="table" then return end
+    for _,field in ipairs({"icon","status","rewards","spellID","cost","flags","selectOptionWhenOnlyOption",
+        "gossipOptionID","orderIndex","name","overrideIconID"}) do
+        if secret(opt[field]) then return end
+    end
+    if (opt.status or 0)~=0 or (opt.cost or 0)~=0 or (opt.spellID or 0)~=0
+        or (opt.rewards and next(opt.rewards)) or (opt.flags or 0)>=4 then return end
+    -- The stock frame already handles some single options. Never select twice.
+    if opt.selectOptionWhenOnlyOption and api.ForceGossip and not api.ForceGossip() then return end
+    local guid=UnitGUID("npc")
+    if secret(guid) or type(guid)~="string" then return end
+    local npc=guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+    if not npc then return end
+    local discs=npc=="7172"
+    if discs then
+        if not PT.db.autoDiscs or not C_QuestLog or not C_QuestLog.IsOnQuest then return end
+        local active=C_QuestLog.IsOnQuest(2278)
+        if secret(active) or not active then return end
+    elseif not PT.db.autoServices or not services[opt.icon] or
+        ((opt.overrideIconID or 0)~=0 and opt.overrideIconID~=opt.icon) then return end
+    local selectOption,id
+    if api.SelectOptionByIndex and type(opt.orderIndex)=="number" then
+        selectOption,id=api.SelectOptionByIndex,opt.orderIndex
+    elseif api.SelectOption and type(opt.gossipOptionID)=="number" then
+        selectOption,id=api.SelectOption,opt.gossipOptionID
+    else return end
+    local key=guid.."|"..tostring(opt.icon).."|"..tostring(id)
+    if discs then
+        -- Consecutive pages can reuse the same index and option ID.
+        local body=api.GetText and api.GetText()
+        if secret(body) then return end
+        key=table.concat({guid,opt.gossipOptionID or "",opt.name or "",body or ""},"|")
+    end
+    return key,selectOption,id,discs
+end
+
+function Quests:ScheduleGossip()
+    if self.gossipManual or (not PT.db.autoServices and not PT.db.autoDiscs) then return end
+    local key,_,_,discs=singleOption()
+    if not key or self.gossipLast==key or (self.gossipPending and self.gossipPending.key==key) then return end
+    local ticket={key=key}
+    self.gossipPending=ticket
+    C_Timer.After(discs and .25 or 0,function()
+        if self.gossipPending~=ticket then return end
+        self.gossipPending=nil
+        if IsShiftKeyDown() then self.gossipManual=true; return end
+        if InCombatLockdown() then return end
+        local current,selectOption,id=singleOption()
+        if current~=key then return end
+        self.gossipLast=key
+        selectOption(id) -- Leave all confirmation dialogs to the player.
+    end)
+end
+
 function Quests:Handle(event)
+    if event=="GOSSIP_CLOSED" then
+        self.gossipLast,self.gossipManual=nil,nil
+    elseif event=="GOSSIP_SHOW" and IsShiftKeyDown and IsShiftKeyDown() then
+        self.gossipManual=true
+    end
+    if event~="GOSSIP_SHOW" or self.gossipManual then self.gossipPending=nil end
+    if PT.ReportActivity then PT:ReportActivity("QuestEvent") end
     if event == "QUEST_FINISHED" or event == "GOSSIP_CLOSED" then
         self.lastAction, self.rewardQuest = nil, nil
         return
@@ -109,8 +207,10 @@ function Quests:Handle(event)
             local quest = (C_GossipInfo.GetAvailableQuests() or {})[1]
             if quest and quest.questID and C_GossipInfo.SelectAvailableQuest then
                 self:RunOnce("available", quest.questID, C_GossipInfo.SelectAvailableQuest, quest.questID)
+                return
             end
         end
+        self:ScheduleGossip()
     elseif event == "QUEST_GREETING" then
         self.rewardQuest = nil
         if PT.db.autoQuestTurnIn and GetNumActiveQuests and GetActiveTitle and SelectActiveQuest then

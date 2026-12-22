@@ -30,7 +30,7 @@ Choose the features you want. English and German are included.
 | `/patchtools` | Open the settings. |
 | `/patchtools reset` | Reset the settings window’s position and size. |
 | `/patchtools status` | Show current settings and game information. |
-| `/patchtools debug` | Open a copyable diagnostic report with addon versions and load states. |
+| /patchtools report, /patchtools debug | Private diagnostics for PatchTools, Bags and Maps. Use /patchtools status for local details. |
 
 You can also use `/ptools` instead of `/patchtools`.
 
@@ -72,7 +72,7 @@ Aktiviere die Funktionen, die du möchtest. Deutsch und Englisch sind enthalten.
 | `/patchtools` | Die Einstellungen öffnen. |
 | `/patchtools reset` | Position und Größe des Einstellungsfensters zurücksetzen. |
 | `/patchtools status` | Aktuelle Einstellungen und Spielinformationen anzeigen. |
-| `/patchtools debug` | Kopierbaren Diagnosebericht mit Addon-Versionen und Ladestatus öffnen. |
+| /patchtools report, /patchtools debug | Privater Diagnosebericht für PatchTools, Bags und Maps. /patchtools status enthält lokale Details. |
 
 Statt `/patchtools` funktioniert auch `/ptools`.
 

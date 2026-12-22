@@ -1,16 +1,21 @@
 local addon, PT = ...
 _G.PatchTools = PT
-PT.version = "@project-version@"
+-- The installed TOC carries the version for packaged and local builds alike.
+local metadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+local version = metadata and metadata(addon, "Version")
+PT.version = type(version) == "string" and version:match("%S") and not version:match("^@.*@$") and version or "dev"
 PT.defaults = {
+    suiteTrace = true,
     optionsTransparency = 0,
     barDecoration = "native", barDecorationLayer = "default", silverFoxUnlocked = false, modernActionBar = false,
-    autoQuestAccept = false, autoQuestTurnIn = false, pawnQuestRewards = false,
+    autoServices = true, autoDiscs = false,
+    autoQuestAccept = false, autoQuestTurnIn = false, pawnQuestRewards = false, pawnVendorFallback = false,
     autoSell = true, autoRepair = true, extendedZoom = true,
     ghostColor = false, messages = true, cooldownNumbers = false,
     autoLoot = false, fastLoot = false, minimapIcon = true, minimapAngle = 225,
     boeRollConfirm = "off", confirmLootBind = false, confirmEquipBind = false,
     phaseInitial = false, phaseSoon = false, phaseSound = true, phaseLead = 60,
-    phaseDuration = 10, phaseChat = true,
+    phaseDuration = 10, phaseChat = true, phaseOffer = true,
     simpleDelete = false, sellWhitelist = true, sellProfessionBag = true, tooltipIDs = false, tooltipPrices = false,
 }
 PT.modules = {}
@@ -92,6 +97,7 @@ end
 function PT:SetOption(key, value)
     if self.defaults[key] == nil then return end
     self.db[key] = value
+    if key=="suiteTrace" and not value then self:ClearSuiteTrace() end
     if key == "optionsTransparency" and self.ApplyOptionsAppearance then self:ApplyOptionsAppearance() end
     if (key == "barDecoration" or key == "barDecorationLayer" or key == "modernActionBar") and self.modules.ActionBars then
         self.modules.ActionBars:Apply()
@@ -163,22 +169,13 @@ SLASH_PATCHTOOLS2 = "/ptools"
 SlashCmdList.PATCHTOOLS = function(message)
     if not PT.db then return end
     message = (message or ""):match("^%s*(.-)%s*$"):lower()
-    if message == "debug" then
-        PT:OpenDebugReport()
+    if message == "debug" or message == "report" then
+        PT:OpenSuiteReport()
     elseif message == "reset" then
         PT:ResetOptionsWindow()
         PT:OpenOptions()
     elseif message == "status" then
-        local version, build, _, interface = GetBuildInfo()
-        PT:Print("v" .. PT.version .. "; Client " .. version .. " / " .. build .. "; Interface " .. interface)
-        PT:Print("Client locale: " .. PT.clientLocale .. "; UI language: " .. PT.locale)
-        for _, key in ipairs({"autoSell", "autoRepair", "extendedZoom", "ghostColor", "cooldownNumbers", "autoLoot", "fastLoot", "minimapIcon", "boeRollConfirm", "confirmLootBind", "confirmEquipBind", "simpleDelete", "phaseInitial", "phaseSoon", "phaseSound", "phaseLead", "phaseDuration", "phaseChat"}) do
-            PT:Print(key .. ": " .. tostring(PT.db[key]))
-        end
-        PT:Print("Zoom-CVar: " .. tostring(ReadCVar("cameraDistanceMaxZoomFactor")))
-        PT:Print("Ghost-CVar: " .. tostring(ReadCVar("ffxDeath")))
-        PT:Print("Cooldown-CVar: " .. tostring(ReadCVar("countdownForCooldowns")))
-        PT:Print("Autoloot-CVar: " .. tostring(ReadCVar("autoLootDefault")))
+        PT:OpenDebugReport()
     else
         PT:OpenOptions()
     end

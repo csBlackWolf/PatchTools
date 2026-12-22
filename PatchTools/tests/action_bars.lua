@@ -19,7 +19,7 @@ local function Widget(alpha)
     function w:GetAlpha() return self.alpha end
     function w:SetAlpha(value) assert(not combat); self.alpha=value end
     function w:SetColorTexture(...) self.color={...} end
-    function w:SetPoint(...) end
+    function w:SetPoint(...) self.point={...} end
     function w:SetHeight(...) end
     function w:SetWidth(...) end
     function w:SetTexture(value) self.texture=value end
@@ -133,3 +133,22 @@ assert(copy.shown and copy.parent.strata=="DIALOG")
 pt.db.barDecorationLayer="default"; bars:Apply()
 assert(not copy.shown and MainMenuBarLeftEndCap.alpha==.75)
 print("PASS: Dialog layer for custom/native figures and default restoration.")
+
+pt.db.barDecoration="fox"
+local caps=MainActionBar.EndCaps
+local page=Widget(); MainActionBar.ActionBarPageNumber=page
+caps.LeftEndCap=Widget(); caps.RightEndCap=Widget()
+for _,forever in ipairs({false,true}) do
+    pt.isForever=forever
+    pt.db.barDecoration="native"; bars:Apply()
+    if forever then
+        for _,cap in ipairs({caps.LeftEndCap,caps.RightEndCap}) do cap.Texture=cap:CreateTexture() end
+    end
+    pt.db.barDecoration="fox"; bars:Apply()
+    assert(dragons[1].point[2]==MainMenuBarLeftEndCap and dragons[2].point[2]==MainMenuBarRightEndCap)
+    assert(bars.dragons[caps][1].point[2]==caps.LeftEndCap)
+    assert(bars.dragons[caps][2].point[2]==caps.RightEndCap)
+    if forever then assert(caps.RightEndCap.Texture.alpha==0 and caps.RightEndCap.alpha==1) end
+end
+pt.db.barDecoration="native"; bars:Apply()
+assert(caps.RightEndCap.Texture.alpha==1)

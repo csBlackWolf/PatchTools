@@ -1,3 +1,10 @@
+# PatchTools 0.10.0-alpha.1
+
+- Added group and loot roll history, optional automatic vendor-value reward selection with Pawn, and shortcuts for single-option service dialogs.
+- Added a chat link for pending world updates in resting areas, improved action bar decorations and currency formatting.
+- Added private diagnostics via /patchtools report. Reports are submitted manually.
+- Alpha for Classic Era and Forever. Please test quest choices, combat and interface reloads.
+
 # PatchTools 0.9.0 — 2026-10-27
 
 The tested alpha features are now part of the regular release.

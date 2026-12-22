@@ -91,3 +91,84 @@ for _,case in ipairs({"level","stats","enhancements","pawn-error","not-ready"}) 
     Q:Handle("QUEST_COMPLETE"); assert(#actions==0,case.." must remain manual")
 end
 print("PASS: Pawn named result fields, largest percentage upgrade, ties, invalid data, per-character scale and pending recovery.")
+
+PawnPlayerFullName="Hunter-Test"
+local prices={one=100,two=70,three=5}
+C_Item.GetItemInfo=function(link) return link,nil,nil,nil,1,nil,nil,nil,nil,nil,prices[link] end
+function GetQuestItemInfo(_,i) return "Test",nil,i==2 and 2 or 1 end
+upgrades={}
+assert(not Q:ChooseReward(3))
+PT.db.pawnVendorFallback=true
+assert(Q:ChooseReward(3)==2)
+prices.two=50; assert(not Q:ChooseReward(3))
+prices.two=nil; assert(not Q:ChooseReward(3))
+prices.two=70
+upgrades.one={{ScaleName="BM",PercentUpgrade=.1}}
+assert(Q:ChooseReward(3)==1)
+upgrades.two=upgrades.one; assert(not Q:ChooseReward(3))
+print("PASS optional vendor choice, quantity, unknown prices, ties and upgrade priority")
+
+-- A single service, or the specific Uldaman story chain, never arbitrary gossip.
+local timer,chosen,unit,opts,active,available,body,onQuest,force
+local private={}
+function issecretvalue(v) return v==private end
+function UnitGUID(token) assert(token=="npc"); return unit end
+C_Timer={After=function(_,fn) assert(not timer); timer=fn end}
+local function flush() local f=timer; timer=nil; if f then f() end end
+local function choose(index,...)
+    assert(select("#",...)==0)
+    chosen[#chosen+1]=index
+end
+C_GossipInfo={
+    GetOptions=function() return opts end,
+    GetNumActiveQuests=function() return active end,
+    GetNumAvailableQuests=function() return available end,
+    GetText=function() return body end,
+    SelectOptionByIndex=choose,
+    ForceGossip=function() return force end,
+}
+C_QuestLog={IsOnQuest=function(q) assert(q==2278); return onQuest end}
+local function show() Q:Handle("GOSSIP_SHOW") end
+local function setup(icon,npc)
+    Q:Handle("GOSSIP_CLOSED")
+    unit="Creature-0-1-70-1-"..(npc or 42).."-ABC"
+    opts={{icon=icon,orderIndex=3,gossipOptionID=912,status=0,flags=0,rewards={}}}
+    active,available,shift,combat,force=0,0,false,false,true
+    chosen={}
+end
+PT.db.autoQuestTurnIn=false; PT.db.autoQuestAccept=false
+setup(132050); show(); assert(not timer)
+PT.db.autoServices=true
+for _,icon in ipairs({132050,132060,528409}) do
+    setup(icon); show(); show(); flush(); show()
+    assert(#chosen==1 and chosen[1]==3 and not timer)
+end
+for _,field in ipairs({"status","cost","spellID","flags","overrideIconID","rewards","icon"}) do
+    setup(132060)
+    opts[1][field]=field=="rewards" and {1} or field=="icon" and private or 5
+    show(); assert(not timer,field)
+end
+setup(132053); show(); assert(not timer)
+setup(132060); opts[2]=opts[1]; show(); assert(not timer)
+setup(132060); active=1; show(); assert(not timer)
+setup(132060); available=1; show(); assert(not timer)
+setup(132050); unit=private; show(); assert(not timer)
+setup(132050); combat=true; show(); assert(not timer)
+setup(132050); shift=true; show(); shift=false; show(); assert(not timer)
+setup(132060); opts[1].selectOptionWhenOnlyOption=true; force=false; show(); assert(not timer)
+setup(132060); show(); Q:Handle("GOSSIP_CLOSED"); flush(); assert(#chosen==0)
+setup(132060); show(); opts[1].icon=132053; flush(); assert(#chosen==0)
+setup(132060); show(); unit="Creature-0-1-70-1-999-ABC"; flush(); assert(#chosen==0)
+setup(132060); show(); combat=true; flush(); assert(#chosen==0)
+setup(132060); C_GossipInfo.SelectOptionByIndex=nil; C_GossipInfo.SelectOption=choose
+show(); flush(); assert(chosen[1]==912)
+PT.db.autoServices=false
+setup(132053,7172); onQuest=true; show(); assert(not timer)
+PT.db.autoDiscs=true
+onQuest=false; show(); assert(not timer)
+onQuest=true; body="First"; show(); flush(); show(); assert(#chosen==1 and not timer)
+body="Next"; show(); flush(); assert(#chosen==2)
+body="End"; show(); shift=true; flush(); assert(#chosen==2)
+setup(132053,7172); show(); onQuest=false; flush(); assert(#chosen==0)
+setup(132053); onQuest=true; show(); assert(not timer)
+print("PASS single service, native skip, Shift, combat, context changes and Uldaman pages")

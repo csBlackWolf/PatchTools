@@ -7,6 +7,7 @@ function module:Decorate(tooltip)
     local _, link = tooltip:GetItem()
     local id = PT:ItemID(link)
     if not id then return end
+    if PT.ReportActivity then PT:ReportActivity("TooltipItem") end
     local getInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
     local price = getInfo and select(11, getInfo(link))
     local lines = tooltip.patchToolsLines

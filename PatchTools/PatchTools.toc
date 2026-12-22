@@ -12,13 +12,16 @@
 Client.lua
 Locales.lua
 Core.lua
+DiagnosticErrors.lua
 Diagnostics.lua
+SuiteReport.lua
 Extensions.lua
 ItemRules.lua
 Vendor.lua
 Tooltips.lua
 Loot.lua
 LootConfirmations.lua
+History.lua
 DeleteConfirmation.lua
 Minimap.lua
 Phasing.lua

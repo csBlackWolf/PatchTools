@@ -119,6 +119,12 @@ function PT:CreateOptions()
         {"messages","MESSAGES","MESSAGES_DESC"}}) do
         Check(general, entry[1], entry[2], entry[3], -35 - (i-1)*56)
     end
+    Check(general,"suiteTrace","REPORT_RECORD","REPORT_DESC",-438)
+    Button(general,self:T("REPORT_OPEN"),0,-504,280,function() self:OpenSuiteReport() end)
+    if self.modules.History then
+        Button(general,GetLocale()=="deDE" and "Gruppen und Beutewürfe" or "Groups and loot rolls",290,-504,280,
+            function() self.modules.History:Open(false) end)
+    end
     local confirmations = Page("confirmations")
     Label(confirmations, self:T("CONFIRMATIONS_INTRO"), 0, 0, 580)
     Label(confirmations, self:T("BOE_ROLL_CONFIRM"), 0, -64, 580, "GameFontNormal")
@@ -181,10 +187,10 @@ function PT:CreateOptions()
     if questsModule then
         local quests = Page("quests")
         Label(quests,self:T("QUEST_INTRO"),0,0,580)
-        Check(quests,"autoQuestAccept","QUEST_ACCEPT","QUEST_ACCEPT_DESC",-60)
-        Check(quests,"autoQuestTurnIn","QUEST_TURNIN","QUEST_TURNIN_DESC",-145)
-        Check(quests,"pawnQuestRewards","QUEST_PAWN","QUEST_PAWN_DESC",-230)
-        Label(quests,self:T("QUEST_SCALE"),0,-337,580,"GameFontNormal")
+        Check(quests,"autoQuestAccept","QUEST_ACCEPT","QUEST_ACCEPT_DESC",-48)
+        Check(quests,"autoQuestTurnIn","QUEST_TURNIN","QUEST_TURNIN_DESC",-111)
+        Check(quests,"pawnQuestRewards","QUEST_PAWN","QUEST_PAWN_DESC",-178)
+        Label(quests,self:T("QUEST_SCALE"),0,-259,580,"GameFontNormal")
         local selection
         local function RefreshScale()
             local selected = questsModule:GetSelectedScale()
@@ -197,7 +203,7 @@ function PT:CreateOptions()
             end
             UIDropDownMenu_SetText(selection,text)
         end
-        selection = Dropdown(quests,"PatchToolsQuestScaleDropdown",0,-368,500,function()
+        selection = Dropdown(quests,"PatchToolsQuestScaleDropdown",0,-283,500,function()
             local entries={{value="",label=self:T("QUEST_SCALE_AUTO")}}
             for _,scale in ipairs(questsModule:GetScales()) do
                 entries[#entries+1]={value=scale.name,label=scale.label}
@@ -208,7 +214,10 @@ function PT:CreateOptions()
             questsModule:SetSelectedScale(value~="" and value or nil)
             RefreshScale()
         end)
-        Label(quests,self:T("QUEST_SCALE_DESC"),0,-420,580)
+        Label(quests,self:T("QUEST_SCALE_DESC"),0,-327,580)
+        Check(quests,"pawnVendorFallback","QUEST_VENDOR","QUEST_VENDOR_DESC",-389)
+        Check(quests,"autoServices","AUTO_SERVICES",nil,-464)
+        Check(quests,"autoDiscs","AUTO_DISCS",nil,-505)
         refresh[#refresh+1] = RefreshScale
         self.questOptionsUI={checks=checks,refresh=RefreshScale,scale=selection}
     end
@@ -346,7 +355,7 @@ function PT:CreateOptions()
         local phase = Page("phase")
         Label(phase, self:T("PHASE_DESC"), 0, 0, 580)
         for i, entry in ipairs({{"phaseInitial","PHASE_INITIAL"},{"phaseSoon","PHASE_SOON"},
-            {"phaseSound","PHASE_SOUND"},{"phaseChat","PHASE_CHAT"}}) do
+            {"phaseSound","PHASE_SOUND"},{"phaseChat","PHASE_CHAT"},{"phaseOffer","PHASE_OFFER"}}) do
             Check(phase, entry[1], entry[2], nil, -35-(i-1)*38)
         end
         local function Number(key, title, hint, y)

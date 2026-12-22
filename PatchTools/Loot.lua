@@ -16,6 +16,7 @@ function Loot:Sweep(generation)
     if not self.open or self.generation ~= generation or not self.allowed
         or not self.owner.db.fastLoot then return end
     if not (GetNumLootItems and GetLootSlotInfo and LootSlot) then return end
+    if PT.ReportActivity then PT:ReportActivity("LootSweep") end
     -- Rückwärts abarbeiten, damit entfernte Einträge nachfolgende Slots nicht verschieben.
     for slot = GetNumLootItems(), 1, -1 do
         if not self.open or self.generation ~= generation or not self.allowed then return end

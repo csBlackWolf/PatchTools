@@ -32,6 +32,7 @@ local function Widget()
     function methods:CreateTexture() return Widget() end
     function methods:GetWidth() return 140 end
     function methods:GetHeight() return 140 end
+    function methods:SetFrameStrata(value) self.strata=value end
     function methods:GetFrameLevel() return 2 end
     function methods:GetEffectiveScale() return 1 end
     function methods:GetCenter() return 100, 100 end
@@ -88,7 +89,20 @@ function RepairAllItems(guild) assert(guild==false); repaired=repaired+1; wallet
 function GetTime() return 100 end
 function GetEvictionTimeRemaining() return nil end
 local pt={}
-for _,file in ipairs({"Client.lua","Locales.lua","Core.lua","Diagnostics.lua","Extensions.lua","ItemRules.lua","Vendor.lua","Tooltips.lua","Loot.lua","LootConfirmations.lua","DeleteConfirmation.lua","Minimap.lua","Phasing.lua","Quests.lua","ActionBars.lua","OptionsWindow.lua","Options.lua"}) do assert(loadfile(file))("PatchTools",pt) end
+local function versionMetadata(name, field)
+    assert(name=="PatchTools" and field=="Version")
+    return "0.9.0-local.diagnostics.1"
+end
+local oldAPI,oldLegacy=C_AddOns,GetAddOnMetadata
+if os.getenv("PATCHTOOLS_TEST_CLIENT")=="era" then
+    C_AddOns=nil
+    GetAddOnMetadata=versionMetadata
+else
+    C_AddOns={GetAddOnMetadata=versionMetadata}
+end
+for _,file in ipairs({"Client.lua","Locales.lua","Core.lua","DiagnosticErrors.lua","Diagnostics.lua","SuiteReport.lua","Extensions.lua","ItemRules.lua","Vendor.lua","Tooltips.lua","Loot.lua","LootConfirmations.lua","DeleteConfirmation.lua","Minimap.lua","Phasing.lua","Quests.lua","ActionBars.lua","OptionsWindow.lua","Options.lua"}) do assert(loadfile(file))("PatchTools",pt) end
+C_AddOns,GetAddOnMetadata=oldAPI,oldLegacy
+assert(pt.version=="0.9.0-local.diagnostics.1")
 assert(pt.locale==(GetLocale()=="deDE" and "deDE" or "enUS"))
 for key, text in pairs(pt.locales.enUS) do
     assert(type(pt.locales.deDE[key])=="string", "Missing German translation: "..key)
@@ -103,6 +117,7 @@ assert(pt:T("SALES_REQUESTED",2):find("2"))
 assert(pt:T("UNKNOWN_KEY")=="UNKNOWN_KEY")
 Event("ADDON_LOADED","PatchTools"); Event("PLAYER_LOGIN")
 assert(pt.db.autoSell and pt.db.autoRepair and pt.db.extendedZoom and pt.db.sellWhitelist)
+assert(pt.db.autoServices==true and pt.db.autoDiscs==false)
 assert(pt.db.autoQuestAccept==false and pt.db.autoQuestTurnIn==false and pt.db.pawnQuestRewards==false)
 assert(pt.optionPages.quests and pt.optionNavigation.quests)
 assert(next(pt.db.sellAllowlist) == nil)
@@ -196,10 +211,12 @@ closeOnLoot=false; lootCalls={}
 Event("LOOT_OPENED",true); pt:SetOption("fastLoot",false); Flush(); assert(#lootCalls==0)
 Event("LOOT_CLOSED")
 local saved=PatchToolsDB
+pt:SetOption("autoServices",false)
 saved.zoomFactor=2.6; saved.extendedZoom=true
 saved.cvarApplied.cameraDistanceMaxZoomFactor="2.6"
 saved.cvarBackup.cameraDistanceMaxZoomFactor="1.9"
 Event("ADDON_LOADED","PatchTools"); Event("PLAYER_LOGIN")
+assert(pt.db.autoServices==false)
 assert(pt.db==saved and pt.db.autoSell and pt.db.zoomFactor==nil)
 assert(pt.db.schemaVersion==4 and pt.db.minimapAngle==90)
 assert(cvars.cameraDistanceMaxZoomFactor=="4")
@@ -470,5 +487,8 @@ pt.modules=modules
 UIParent.GetWidth,UIParent.GetHeight=width,height
 
 dofile("tests/diagnostics.lua")
+dofile("tests/diagnostic_errors.lua")
 
 dofile("tests/loot_confirmations.lua")
+
+dofile("tests/suite_report.lua")

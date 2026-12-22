@@ -99,7 +99,7 @@ function Bars:Panel(parent, compact, shown)
     for _,texture in ipairs(panel or {}) do texture:SetShown(shown) end
 end
 
-function Bars:Dragons(parent, shown, rightAnchor, decoration)
+function Bars:Dragons(parent, shown, decoration, leftCap, rightCap)
     if not parent then return end
     local pair = self.dragons[parent]
     local layerParent = (shown or pair) and self:LayerParent(parent)
@@ -119,15 +119,26 @@ function Bars:Dragons(parent, shown, rightAnchor, decoration)
             texture:SetParent(layerParent)
             texture:SetTexture("Interface\\AddOns\\PatchTools\\Media\\"..asset)
         end
-        pair[1]:ClearAllPoints()
-        pair[1]:SetPoint("BOTTOMRIGHT",parent,"BOTTOMLEFT",10,-2)
-        pair[2]:ClearAllPoints()
-        pair[2]:SetPoint("BOTTOMLEFT",rightAnchor or parent,"BOTTOMRIGHT",-10,-2)
+        -- Native cap centers track the active layout, including Edit Mode.
+        -- Never anchor either figure to paging controls or modify Blizzard anchors.
+        for i,figure in ipairs(pair) do
+            local cap=leftCap
+            if i==2 then cap=rightCap end
+            figure:ClearAllPoints()
+            if cap then
+                figure:SetPoint("BOTTOM",cap,"BOTTOM")
+            elseif i==1 then
+                figure:SetPoint("BOTTOMRIGHT",parent,"BOTTOMLEFT",10,-2)
+            else
+                figure:SetPoint("BOTTOMLEFT",parent,"BOTTOMRIGHT",-10,-2)
+            end
+        end
         for _,dragon in ipairs(pair) do dragon:SetShown(shown) end
     end
 end
 
 function Bars:Apply()
+    if PT.ReportActivity then PT:ReportActivity("BarsApply") end
     if InCombatLockdown and InCombatLockdown() then self.pending = true; return end
     if not self.pt or not self.pt.db then return end
     self.pending = nil
@@ -151,8 +162,11 @@ function Bars:Apply()
     Cap(_G.MainMenuBarLeftEndCap)
     Cap(_G.MainMenuBarRightEndCap)
     if bar and bar.EndCaps then
-        Cap(bar.EndCaps.LeftEndCap)
-        Cap(bar.EndCaps.RightEndCap)
+        for _,side in ipairs({"LeftEndCap","RightEndCap"}) do
+            local cap=bar.EndCaps[side]
+            -- Forever uses Edit Mode frames. Only mask their artwork.
+            if cap then Cap(cap.Texture or cap) end
+        end
     end
     for _,name in ipairs({"MainMenuBarTexture0","MainMenuBarTexture1","MainMenuBarTexture2",
         "MainMenuBarTexture3","MainMenuBarTextureExtender"}) do
@@ -162,12 +176,10 @@ function Bars:Apply()
     local legacyVisible = _G.MainMenuBar and _G.MainMenuBar:IsShown()
     self:Panel(bar,true,bar and db.modernActionBar and not legacyVisible and not bar.hideBarArt)
     local showDragons = decoration == "dragon" or decoration == "fox"
-    self:Dragons(art,showDragons,nil,decoration)
+    self:Dragons(art,showDragons,decoration,_G.MainMenuBarLeftEndCap,_G.MainMenuBarRightEndCap)
     if bar and bar.EndCaps then
-        -- Native EndCaps owns compact-bar visibility, including combat/layout
-        -- transitions. Leave space for Blizzard's page arrows on the right.
-        local page = bar.ActionBarPageNumber
-        self:Dragons(bar.EndCaps,showDragons,page and page:IsShown() and page or bar.EndCaps,decoration)
+        local caps=bar.EndCaps
+        self:Dragons(caps,showDragons,decoration,caps.LeftEndCap,caps.RightEndCap)
     end
 end
 

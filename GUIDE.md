@@ -64,4 +64,8 @@ Use `/patchtools status` for report details. Include your WoW edition/build, add
 
 Use `/patchtools debug` (also `/ptmaps debug` or `/ptbags debug`) to copy the client details and addon list into a bug report. The report distinguishes loaded, enabled but not loaded, and disabled addons, with versions. Nothing is sent automatically.
 
-Mit `/patchtools debug` (auch `/ptmaps debug` oder `/ptbags debug`) kannst du Spielinformationen und die Addon-Liste für einen Fehlerbericht kopieren. Der Bericht unterscheidet geladene, aktivierte, aber noch nicht geladene sowie deaktivierte Addons und nennt ihre Versionen. Es wird nichts automatisch versendet.
+Mit /patchtools report oder /patchtools debug öffnest du den privaten Bericht für PatchTools und die geladenen Erweiterungen. Kopiere ihn nach https://reports.taskwolf.de/ und prüfe die Vorschau. Im öffentlichen Ticket genügen Problembeschreibung und Report-ID. Die Sitzungsdiagnose lässt sich unter Allgemein ausschalten. Maps hat eine eigene Einstellung. /patchtools status enthält lokale Details wie Addonlisten und Fehlermeldungen. Bitte behalte sie für dich.
+
+# Diagnostics
+
+Use /patchtools report or /patchtools debug to preview a private report for PatchTools and loaded extensions. Paste it at https://reports.taskwolf.de/ and review before sending. Only share the problem description and receipt ID in public tickets. Disable session counters under General. Maps has its own setting. Keep /patchtools status local because it can include addon lists and raw errors.
