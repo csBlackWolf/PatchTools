@@ -123,6 +123,44 @@ assert(pt.optionPages.quests and pt.optionNavigation.quests)
 assert(next(pt.db.sellAllowlist) == nil)
 assert(cvars.ffxDeath=="1" and cvars.cameraDistanceMaxZoomFactor=="4")
 SlashCmdList.PATCHTOOLS("")
+do
+    local key = "outlineModeShowLootEffectWhenDisabled"
+    local previous, setter = InCombatLockdown, C_CVar.SetCVar
+    assert(pt.db.questSparkles and not pt:SupportsQuestSparkles())
+    local writes = 0
+    C_CVar.SetCVar = function(k,v)
+        if k == key then writes = writes + 1 end
+        setter(k,v)
+    end
+    -- Enabled, supported, in combat, initial value, expected action.
+    for _,case in ipairs({
+        {true,true,false,"0","1"}, {false,true,false,"1","0"},
+        {true,false,false,"0","skip"}, {true,true,true,"0","defer"},
+        {false,true,true,"1","defer"}, {true,true,false,"1","skip"},
+    }) do
+        local enabled, available, locked, current, action = table.unpack(case)
+        InCombatLockdown = function() return locked end
+        cvars[key] = available and current or nil
+        writes = 0
+        pt:SetOption("questSparkles",enabled)
+        if action == "defer" or action == "skip" then
+            assert(writes == 0)
+        else
+            assert(writes == 1 and cvars[key] == action)
+        end
+        locked = false
+        Event("PLAYER_REGEN_ENABLED")
+        if action == "defer" then assert(writes == 1 and cvars[key] == (enabled and "1" or "0")) end
+    end
+    InCombatLockdown, C_CVar.SetCVar = previous, setter
+    cvars[key] = "0"
+    Event("CVAR_UPDATE","graphicsQuality"); Flush()
+    assert(cvars[key] == "1")
+    Event("CVAR_UPDATE","raidGraphicsQuality")
+    pt:SetOption("questSparkles",false); Flush()
+    assert(cvars[key] == "0")
+    pt:SetOption("questSparkles",true)
+end
 pt:SetOption("ghostColor",true); assert(cvars.ffxDeath=="0")
 pt:SetOption("ghostColor",false); assert(cvars.ffxDeath=="1")
 pt:SetOption("extendedZoom",true); assert(cvars.cameraDistanceMaxZoomFactor=="4")

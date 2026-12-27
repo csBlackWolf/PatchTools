@@ -172,3 +172,31 @@ body="End"; show(); shift=true; flush(); assert(#chosen==2)
 setup(132053,7172); show(); onQuest=false; flush(); assert(#chosen==0)
 setup(132053); onQuest=true; show(); assert(not timer)
 print("PASS single service, native skip, Shift, combat, context changes and Uldaman pages")
+
+PT.db.autoDiscs=false
+PT.isForever=true
+local listeningQuest,finished=false,false
+C_QuestLog.IsOnQuest=function(q) return q==93461 or (q==92596 and listeningQuest) end
+C_QuestLog.IsComplete=function(q) assert(q==92596); return finished end
+local function rathiril()
+    setup(132053,251903)
+    active=1
+    opts[1].gossipOptionID=136139
+end
+rathiril(); PT.db.autoRathiril=true; show(); assert(not timer)
+listeningQuest=true; PT.db.autoRathiril=false; show(); assert(not timer)
+PT.db.autoRathiril=true; PT.isForever=false; show(); assert(not timer)
+PT.isForever=true; finished=true; show(); assert(not timer)
+finished=false; shift=true; show(); shift=false; show(); assert(not timer)
+rathiril(); show(); shift=true; flush(); assert(#chosen==0)
+rathiril(); show(); finished=true; flush(); assert(#chosen==0)
+finished=false; rathiril(); show(); listeningQuest=false; flush(); assert(#chosen==0)
+listeningQuest=true; rathiril(); opts[1].gossipOptionID=136140; show(); assert(not timer)
+rathiril(); opts[1].cost=10; show(); assert(not timer)
+rathiril(); C_GossipInfo.SelectOptionByIndex=function() error("must use option ID") end
+for i=136139,136133,-1 do
+    opts[1].gossipOptionID=i; show(); show(); flush(); show()
+    assert(chosen[136140-i]==i and not timer)
+end
+assert(#chosen==7)
+print("PASS Rathiril listening objective, exact dialogue IDs, Shift, quest and version gates")

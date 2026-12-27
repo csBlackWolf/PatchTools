@@ -118,10 +118,28 @@ end
 
 -- GossipOptionUIInfo.icon is a file ID, not Enum.GossipNpcOption.
 local services={[132050]=true, [132060]=true, [528409]=true} -- banker, vendor, auctioneer
+-- 93461 only asks for an introduction. The seven listening prompts belong
+-- to 92596 and can remain available as lore after the objective is done.
+local rathirilOptions={[136139]=true,[136138]=true,[136137]=true,[136136]=true,
+    [136135]=true,[136134]=true,[136133]=true}
+local function listening()
+    local log=C_QuestLog
+    if not PT.isForever or not PT.db.autoRathiril or not log or not log.IsOnQuest then return false end
+    local active=log.IsOnQuest(92596)
+    if secret(active) or not active then return false end
+    if log.IsComplete then
+        local done=log.IsComplete(92596)
+        if secret(done) or done then return false end
+        if done==false then return true end
+    end
+    local rows=log.GetQuestObjectives and log.GetQuestObjectives(92596)
+    if secret(rows) or type(rows)~="table" then return false end
+    local row=rows[1]
+    return not secret(row) and type(row)=="table" and not secret(row.finished) and row.finished==false
+end
 local function singleOption()
     local api=C_GossipInfo
-    if not api or not api.GetOptions or not empty(api.GetNumActiveQuests,api.GetActiveQuests)
-        or not empty(api.GetNumAvailableQuests,api.GetAvailableQuests) then return end
+    if not api or not api.GetOptions then return end
     local options=api.GetOptions()
     if secret(options) or type(options)~="table" or #options~=1 then return end
     local opt=options[1]
@@ -138,6 +156,12 @@ local function singleOption()
     if secret(guid) or type(guid)~="string" then return end
     local npc=guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
     if not npc then return end
+    if npc=="251903" and rathirilOptions[opt.gossipOptionID] then
+        if not api.SelectOption or not listening() then return end
+        return guid.."|"..opt.gossipOptionID,api.SelectOption,opt.gossipOptionID,true
+    end
+    if not empty(api.GetNumActiveQuests,api.GetActiveQuests)
+        or not empty(api.GetNumAvailableQuests,api.GetAvailableQuests) then return end
     local discs=npc=="7172"
     if discs then
         if not PT.db.autoDiscs or not C_QuestLog or not C_QuestLog.IsOnQuest then return end
@@ -162,12 +186,12 @@ local function singleOption()
 end
 
 function Quests:ScheduleGossip()
-    if self.gossipManual or (not PT.db.autoServices and not PT.db.autoDiscs) then return end
-    local key,_,_,discs=singleOption()
+    if self.gossipManual or (not PT.db.autoServices and not PT.db.autoDiscs and not PT.db.autoRathiril) then return end
+    local key,_,_,dialogue=singleOption()
     if not key or self.gossipLast==key or (self.gossipPending and self.gossipPending.key==key) then return end
     local ticket={key=key}
     self.gossipPending=ticket
-    C_Timer.After(discs and .25 or 0,function()
+    C_Timer.After(dialogue and .25 or 0,function()
         if self.gossipPending~=ticket then return end
         self.gossipPending=nil
         if IsShiftKeyDown() then self.gossipManual=true; return end

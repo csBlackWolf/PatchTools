@@ -5,6 +5,14 @@ function PlaySound() sounds = sounds + 1 end
 local function Widget()
     return setmetatable({scripts = {}}, {__index = function(_, key)
         if key == "SetScript" then return function(self, event, fn) self.scripts[event] = fn end end
+        if key == "SetAlpha" then return function(self,a) self.alpha=a end end
+        if key == "GetAlpha" then return function(self) return self.alpha end end
+        if key == "EnableMouse" then return function(self,v) self.mouse=v end end
+        if key == "IsMouseEnabled" then return function(self) return self.mouse end end
+        if key == "IsShown" then return function(self) return self.shown end end
+        if key == "SetEnabled" then return function(self,v) self.enabled=v end end
+        if key == "SetText" then return function(self,v) self.text=v end end
+        if key == "GetCenter" then return function(self) return self.x,self.y end end
         if key == "CreateFontString" then return Widget end
         if key == "Show" then return function(self) self.shown = true; if self.scripts.OnShow then self.scripts.OnShow() end end end
         if key == "Hide" then return function(self) self.shown = false end end
@@ -116,3 +124,45 @@ combat=false; Event("PLAYER_REGEN_ENABLED"); assert(#pt.messages==before+2)
 Event("SHARD_TRANSFER_CANCELLED")
 seconds=0; Event("PLAYER_UPDATE_RESTING"); assert(not m.offerLink)
 seconds=80; Event("PLAYER_UPDATE_RESTING"); assert(m.active and m.offerLink and #pt.messages==before+3)
+
+Event("SHARD_TRANSFER_CANCELLED")
+local shift,dead=false,false
+function IsShiftKeyDown() return shift end
+function UnitIsDeadOrGhost() return dead end
+C_PlayerInteractionManager={ShardTransferConfirm=function() confirmed=confirmed+1 end}
+pt.db.phasePanel,pt.db.phaseOffer=true,false
+pt.windowDB={}
+local native,mini=Widget(),Widget()
+ShardTransferImminentFrame,ShardTransferImminentMinimizeButton=native,mini
+native:Show(); native:SetAlpha(.8); native:EnableMouse(true)
+mini:Show(); mini:SetAlpha(1); mini:EnableMouse(true)
+local action=m.action.scripts.OnClick
+local start=confirmed
+m:Alert(10,true,true)
+assert(m.panel.shown and not m.action.enabled and native.alpha==.8)
+action(); assert(confirmed==start)
+UIParent.x,UIParent.y=500,350
+m.panel.x,m.panel.y=250,400
+m.panel.scripts.OnDragStart(m.panel); m.panel.scripts.OnDragStop(m.panel)
+assert(pt.windowDB.phaseX==-250 and pt.windowDB.phaseY==50)
+m:ResetPosition(); assert(not pt.windowDB.phaseX and not pt.windowDB.phaseY)
+now=now+21; Tick(nil); assert(not m.panel.shown)
+rest=false; seconds=140; Event("SHARD_TRANSFER_IMMINENT")
+assert(m.panel.shown and m.clock.text=="2:20" and m.action.enabled and m.action.alpha==1)
+assert(native.alpha==0 and not native.mouse and mini.alpha==0 and not mini.mouse)
+popup=nil; action(); assert(popup=="SHARD_TRANSFER_IMMINENT_EVENT" and confirmed==start)
+popup=nil; shift=true; combat=true; Tick(130); action()
+assert(not m.action.enabled and confirmed==start and not popup)
+combat=false; dead=true; action(); assert(confirmed==start)
+dead=false; Tick(129); action(); action(); assert(confirmed==start+1)
+Event("SHARD_TRANSFER_CANCELLED")
+assert(not m.panel.shown and native.alpha==.8 and native.mouse and mini.alpha==1 and mini.mouse)
+shift=false; rest=true; seconds=60; Event("PLAYER_UPDATE_RESTING")
+assert(m.panel.shown and m.action.enabled and m.action.alpha<1)
+action(); assert(confirmed==start+2 and not popup)
+pt.db.phasePanel=false; m:SettingsChanged()
+assert(not m.panel.shown and native.mouse and native.alpha==.8)
+pt.db.phasePanel=true; m:SettingsChanged(); assert(m.panel.shown)
+Tick(0); action(); assert(not m.panel.shown and native.mouse and confirmed==start+2)
+Event("SHARD_TRANSFER")
+print("PASS: movable world refresh, preview, dialog, shift, rest, combat, expiry and native recovery")

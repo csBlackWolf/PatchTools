@@ -216,8 +216,12 @@ function PT:CreateOptions()
         end)
         Label(quests,self:T("QUEST_SCALE_DESC"),0,-327,580)
         Check(quests,"pawnVendorFallback","QUEST_VENDOR","QUEST_VENDOR_DESC",-389)
-        Check(quests,"autoServices","AUTO_SERVICES",nil,-464)
-        Check(quests,"autoDiscs","AUTO_DISCS",nil,-505)
+        Check(quests,"autoServices","AUTO_SERVICES",nil,-447)
+        Check(quests,"autoDiscs","AUTO_DISCS",nil,-477)
+        if self.isForever then Check(quests,"autoRathiril","AUTO_RATHIRIL",nil,-507) end
+        if self:SupportsQuestSparkles() then
+            Check(quests,"questSparkles","QUEST_SPARKLES",nil,self.isForever and -537 or -507)
+        end
         refresh[#refresh+1] = RefreshScale
         self.questOptionsUI={checks=checks,refresh=RefreshScale,scale=selection}
     end
@@ -355,8 +359,8 @@ function PT:CreateOptions()
         local phase = Page("phase")
         Label(phase, self:T("PHASE_DESC"), 0, 0, 580)
         for i, entry in ipairs({{"phaseInitial","PHASE_INITIAL"},{"phaseSoon","PHASE_SOON"},
-            {"phaseSound","PHASE_SOUND"},{"phaseChat","PHASE_CHAT"},{"phaseOffer","PHASE_OFFER"}}) do
-            Check(phase, entry[1], entry[2], nil, -35-(i-1)*38)
+            {"phaseSound","PHASE_SOUND"},{"phaseChat","PHASE_CHAT"},{"phaseOffer","PHASE_OFFER"},{"phasePanel","PHASE_PANEL"}}) do
+            Check(phase, entry[1], entry[2], nil, -35-(i-1)*32)
         end
         local function Number(key, title, hint, y)
             Label(phase, self:T(title), 0, y, 580, "GameFontNormal")
@@ -376,12 +380,15 @@ function PT:CreateOptions()
             fields[#fields+1] = {input=input,save=Save,restore=Restore}
             refresh[#refresh+1] = Restore
         end
-        Number("phaseLead","PHASE_LEAD","PHASE_INPUT_HINT",-215)
-        Number("phaseDuration","PHASE_DURATION","PHASE_DURATION_HINT",-315)
+        Number("phaseLead","PHASE_LEAD","PHASE_INPUT_HINT",-235)
+        Number("phaseDuration","PHASE_DURATION","PHASE_DURATION_HINT",-330)
         Button(phase,self:T("PHASE_TEST"),0,-422,270,function()
             local module=self.modules.Phasing; module:Alert(module:Lead(),true,true)
         end)
-        Label(phase,self:T("PHASE_READY"),0,-472,580)
+        Button(phase,self:T("PHASE_RESET"),285,-422,270,function()
+            self.modules.Phasing:ResetPosition()
+        end)
+        Label(phase,self:T("PHASE_HINT"),0,-464,580)
     end
     local about = Page("about")
     Label(about,"PatchTools",0,-8,560,"GameFontNormalHuge")

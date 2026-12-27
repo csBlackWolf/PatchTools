@@ -8,14 +8,14 @@ PT.defaults = {
     suiteTrace = true,
     optionsTransparency = 0,
     barDecoration = "native", barDecorationLayer = "default", silverFoxUnlocked = false, modernActionBar = false,
-    autoServices = true, autoDiscs = false,
+    autoServices = true, autoDiscs = false, autoRathiril = false,
     autoQuestAccept = false, autoQuestTurnIn = false, pawnQuestRewards = false, pawnVendorFallback = false,
     autoSell = true, autoRepair = true, extendedZoom = true,
-    ghostColor = false, messages = true, cooldownNumbers = false,
+    ghostColor = false, questSparkles = true, messages = true, cooldownNumbers = false,
     autoLoot = false, fastLoot = false, minimapIcon = true, minimapAngle = 225,
     boeRollConfirm = "off", confirmLootBind = false, confirmEquipBind = false,
     phaseInitial = false, phaseSoon = false, phaseSound = true, phaseLead = 60,
-    phaseDuration = 10, phaseChat = true, phaseOffer = true,
+    phaseDuration = 10, phaseChat = true, phaseOffer = true, phasePanel = true,
     simpleDelete = false, sellWhitelist = true, sellProfessionBag = true, tooltipIDs = false, tooltipPrices = false,
 }
 PT.modules = {}
@@ -88,6 +88,21 @@ function PT:ApplyZoom(resetToDefault)
         end
     end
 end
+local sparkleCVar = "outlineModeShowLootEffectWhenDisabled"
+function PT:SupportsQuestSparkles()
+    return ReadCVar(sparkleCVar) ~= nil
+end
+function PT:ApplyQuestSparkles()
+    self.sparklesPending = nil
+    local current = ReadCVar(sparkleCVar)
+    local desired = self.db.questSparkles and "1" or "0"
+    if current == nil or tostring(current) == desired then return end
+    if InCombatLockdown and InCombatLockdown() then
+        self.sparklesPending = true
+        return
+    end
+    WriteCVar(sparkleCVar, desired)
+end
 function PT:ApplySettings()
     self:ApplyZoom(false)
     self:ApplyCVar("ffxDeath", self.db.ghostColor, 0)
@@ -105,6 +120,8 @@ function PT:SetOption(key, value)
     if key:match("^phase") and self.modules.Phasing then self.modules.Phasing:SettingsChanged() end
     if key == "extendedZoom" then
         self:ApplyZoom(not value)
+    elseif key == "questSparkles" then
+        self:ApplyQuestSparkles()
     elseif key == "ghostColor" then
         self:ApplyCVar("ffxDeath", value, 0)
     elseif key == "cooldownNumbers" then
@@ -124,6 +141,8 @@ end
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:RegisterEvent("CVAR_UPDATE")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" then
@@ -160,7 +179,21 @@ events:SetScript("OnEvent", function(_, event, name)
         for _, module in pairs(PT.modules) do
             if module.Initialize then module:Initialize(PT) end
         end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if PT.sparklesPending then PT:ApplyQuestSparkles() end
+    elseif event == "CVAR_UPDATE" then
+        -- Presets can reset loot glow. Don't fight other addons over direct CVar changes.
+        if not PT.db or not PT.db.questSparkles or PT.sparkleTimer or type(name) ~= "string" then return end
+        local key = name:lower()
+        if key == "graphicsquality" or key == "raidgraphicsquality" then
+            PT.sparkleTimer = true
+            C_Timer.After(1, function()
+                PT.sparkleTimer = nil
+                if PT.db.questSparkles then PT:ApplyQuestSparkles() end
+            end)
+        end
     elseif PT.db then
+        if event == "PLAYER_LOGIN" then PT:ApplyQuestSparkles() end
         PT:ApplySettings()
     end
 end)
