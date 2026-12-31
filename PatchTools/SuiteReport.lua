@@ -151,5 +151,9 @@ function PT:OpenSuiteReport()
         if self.db then self:Print(self:T("REPORT_COMBAT")) end
         return
     end
+    local maps=self.reportMaps
+    if maps and maps.OpenMapTrace and (maps.supportsSuiteDialog or maps.db.mapTrace) then
+        return maps:OpenMapTrace()
+    end
     self:OpenDebugReport(self:BuildPortalReport(),true)
 end

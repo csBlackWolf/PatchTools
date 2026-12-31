@@ -1,4 +1,4 @@
-# PatchTools 0.10.0-alpha.2
+# PatchTools 0.10.0-alpha.3
 
-- Added a movable world update countdown. Click in a resting area to update immediately. Elsewhere, click for confirmation or Shift-click to update immediately.
-- Added optional quest sparkle settings and a shortcut for Rathiril's quest dialogue on Zephras.
+- Open the same report dialog from chat, settings and /patchtools report when Maps is available.
+- Simplified sharing instructions. Report IDs are optional references for support.

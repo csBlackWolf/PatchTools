@@ -34,6 +34,14 @@ assert(pt.debugWindow:IsShown() and pt.debugWindow.strata=="FULLSCREEN_DIALOG",
     "report must appear above the settings controls")
 assert(pt.debugWindow.url:IsShown() and pt.debugWindow.edit:GetText():match("^PT3|"))
 pt.debugWindow:Hide()
+local previousMaps=pt.reportMaps
+local opened=0
+pt.reportMaps={db={mapTrace=false},supportsSuiteDialog=true,OpenMapTrace=function() opened=opened+1 end}
+SlashCmdList.PATCHTOOLS('report')
+pt.reportMaps.db.mapTrace=true
+SlashCmdList.PATCHTOOLS('debug')
+assert(opened==2 and not pt.debugWindow:IsShown())
+pt.reportMaps=previousMaps
 SlashCmdList.PATCHTOOLS('status')
 assert(pt.debugWindow:IsShown() and pt.debugWindow.edit:GetText()==report,'status opens copy window')
 pt:OpenDebugReport('A supplied module status\nsecond line')
