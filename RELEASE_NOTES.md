@@ -1,4 +1,4 @@
-# PatchTools 0.10.0-alpha.3
+# PatchTools 0.10.0-alpha.4
 
-- Open the same report dialog from chat, settings and /patchtools report when Maps is available.
-- Simplified sharing instructions. Report IDs are optional references for support.
+- Keep bounded PatchTools and Bags diagnostic counters across sessions. Turning recording off clears the saved counters.
+- Keep the previous revision separate so older faults are not attributed to the current addon build. Reports are still shared manually.

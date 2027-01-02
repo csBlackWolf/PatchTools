@@ -1,5 +1,5 @@
 local _,PT=...
--- Session-only, finite diagnostic vocabulary. Never record item links, names,
+-- Persistent, finite diagnostic vocabulary. Never record item links, names,
 -- action arguments, chat, arbitrary module output or error text.
 local sources={PatchTools="PT",PatchToolsBags="Bags",PatchToolsMaps="Maps"}
 local allowed={}
@@ -11,7 +11,54 @@ for key in ("UseContainerItem PickupContainerItem SplitContainerItem UseAction C
 end
 local function secret(v) return issecretvalue and issecretvalue(v) end
 local function enabled() return PT.db and PT.db.suiteTrace end
+local function safeString(v)
+    return not secret(v) and type(v)=="string" and v or ""
+end
+local function version(name)
+    local get=C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+    if get then
+        local ok,v=pcall(get,name,"Version")
+        if ok then
+            local suffix=safeString(v):match("^v?%d%d?%d?%.%d%d?%d?%.%d%d?%d?(.*)$")
+            if suffix=="" then return v end
+            if suffix then
+                local tag,num=suffix:match("^%-([a-z%.]+)%.(%d+)$")
+                if num and #num<=5 and (tag=="local.diagnostics" or tag=="alpha" or tag=="beta" or tag=="rc" or tag=="terrain") then return v end
+            end
+        end
+    end
+    return "unknown"
+end
 local counts={}
+local loaded
+-- Only restore keys the current instrumentation can emit.
+local function known(key)
+    if type(key)~="string" then return false end
+    if key=="PT.MoreErrors" or key=="PT.Taint" or key=="Bags.Taint" then return true end
+    local probe=key:match("^Activity%.(%w+)$")
+    if probe then return probes[probe] end
+    local source,file,line=key:match("^(%w+)%.(%w+):(%d+)$")
+    if line then return #line<=6 and (source=="PT" and allowed[file] or source=="Bags" and bagFiles[file]) end
+    local module,event,fn,state=key:match("^(%w+)%.([A-Z_]+)%.(%w+)%.(%w+)$")
+    return (module=="PT" or module=="Bags" or module=="Maps")
+        and (event=="ADDON_ACTION_BLOCKED" or event=="ADDON_ACTION_FORBIDDEN")
+        and (actions[fn] or fn=="Other") and (state=="combat" or state=="outside")
+end
+local function restore()
+    if loaded or not enabled() then return end
+    loaded=true
+    local revision=table.concat({version("PatchTools"),version("PatchToolsBags"),version("PatchToolsMaps"),PT.clientBuild or 0},"/")
+    local old=PT.db.suiteCounters
+    if type(old)=="table" and type(old.counts)=="table" then
+        local clean={}
+        for key,n in pairs(old.counts) do
+            if known(key) and type(n)=="number" and n>0 and n<=99999999 and n==math.floor(n) then clean[key]=n end
+        end
+        if old.revision==revision then counts=clean
+        else PT.db.previousSuiteCounters={revision=old.revision,counts=clean} end
+    end
+    PT.db.suiteCounters={revision=revision,counts=counts}
+end
 local pending,nextNotice
 local link="addon:PatchTools:report"
 local function notice()
@@ -21,6 +68,7 @@ local function notice()
 end
 local function hit(key,fault)
     if not enabled() then return end
+    restore()
     counts[key]=math.min((counts[key] or 0)+1,99999999)
     if fault and not pending and GetTime and GetTime()>=(nextNotice or 0) then
         pending,nextNotice=true,GetTime()+300
@@ -28,13 +76,11 @@ local function hit(key,fault)
     end
 end
 function PT:ClearSuiteTrace()
-    counts,pending,nextNotice={},nil,nil
+    counts,pending,nextNotice,loaded={},nil,nil,nil
+    self.db.suiteCounters,self.db.previousSuiteCounters=nil,nil
 end
 local events=CreateFrame("Frame")
 for _,event in ipairs({"ADDON_ACTION_BLOCKED","ADDON_ACTION_FORBIDDEN","PLAYER_REGEN_ENABLED","PLAYER_LOGIN"}) do events:RegisterEvent(event) end
-local function safeString(v)
-    return not secret(v) and type(v)=="string" and v or ""
-end
 local function location(entry)
     if secret(entry) or type(entry)~="table" then return end
     for _,field in ipairs({"message","stack"}) do
@@ -64,6 +110,7 @@ end
 events:SetScript("OnEvent",function(_,event,source,action)
     if event=="PLAYER_REGEN_ENABLED" then notice(); return end
     if event=="PLAYER_LOGIN" then
+        if enabled() then restore() else PT:ClearSuiteTrace() end
         if EventRegistry and EventRegistry.RegisterCallback then
             EventRegistry:RegisterCallback("SetItemRef",function(_,target)
                 if safeString(target)==link then PT:OpenSuiteReport() end
@@ -81,21 +128,6 @@ end)
 for key in ("VendorOpen Repair LootSweep QuestEvent BagsRefresh BankRefresh SortStart SortComplete SortInterrupted MinimapUpdate PhaseAlert BarsApply TooltipItem RollPrompt DeletePrompt"):gmatch("%S+") do probes[key]=true end
 function PT:ReportActivity(key)
     if probes[key] then hit("Activity."..key) end
-end
-local function version(name)
-    local get=C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-    if get then
-        local ok,v=pcall(get,name,"Version")
-        if ok then
-            local suffix=safeString(v):match("^v?%d%d?%d?%.%d%d?%d?%.%d%d?%d?(.*)$")
-            if suffix=="" then return v end
-            if suffix then
-                local tag,num=suffix:match("^%-([a-z%.]+)%.(%d+)$")
-                if num and #num<=5 and (tag=="local.diagnostics" or tag=="alpha" or tag=="beta" or tag=="rc" or tag=="terrain") then return v end
-            end
-        end
-    end
-    return "unknown"
 end
 local function snapshot(lines,obj,label,key)
     if not obj or not issecurevariable or type(obj)~="table" or rawget(obj,key)==nil then return end
@@ -122,6 +154,7 @@ function PT:BuildPortalReport()
         flag("sorting",bags.sorting)
     end
     if enabled() then
+        restore()
         snapshot(lines,_G,"ContainerClick","ContainerFrameItemButton_OnClick")
         snapshot(lines,C_Container,"Use","UseContainerItem")
         snapshot(lines,C_Container,"Pickup","PickupContainerItem")

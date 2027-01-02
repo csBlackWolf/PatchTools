@@ -34,7 +34,20 @@ env.PatchToolsBags={db={replaceBags=true}}
 pt.reportMaps={db={mapTrace=true},MapReport=function() return "PatchToolsMaps 0.4.0-terrain.42 / Forever\nBuild 70938 / BugGrabber yes\nRecording=true customFrame=true\nRefresh n=2" end}
 local combined=pt:BuildPortalReport()
 assert(combined:find("Bags 0.1.6",1,true) and combined:find("Refresh n=2",1,true))
+pt.db.suiteCounters.counts["PRIVATE"]=1
+assert(loadfile("SuiteReport.lua","t",env))("PatchTools",pt)
+handler(nil,"PLAYER_LOGIN")
+local restored=pt:BuildPortalReport()
+assert(restored:find("PT.Vendor:31=1",1,true) and not restored:find("PRIVATE"))
+assert(restored:find("Bags.ADDON_ACTION_FORBIDDEN.UseContainerItem.combat=1",1,true))
+assert(notices==1)
+pt.clientBuild="70939"
+assert(loadfile("SuiteReport.lua","t",env))("PatchTools",pt)
+handler(nil,"PLAYER_LOGIN")
+assert(not pt:BuildPortalReport():find("PT.Vendor:31",1,true))
+assert(pt.db.previousSuiteCounters.counts["PT.Vendor:31"]==1)
 pt:ClearSuiteTrace()
+assert(not pt.db.previousSuiteCounters and not pt.db.suiteCounters)
 pt.db.suiteTrace=false
 pt.reportMaps.db.mapTrace=false
 pt.isForever=false
